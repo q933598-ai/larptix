@@ -63,6 +63,47 @@ impl Section {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum SettingsCategory {
+    #[default]
+    Account,
+    Appearance,
+    Notifications,
+    VoiceAndVideo,
+    Privacy,
+    Security,
+    Storage,
+    About,
+}
+
+impl SettingsCategory {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Account => "My account",
+            Self::Appearance => "Appearance",
+            Self::Notifications => "Notifications",
+            Self::VoiceAndVideo => "Voice & video",
+            Self::Privacy => "Privacy",
+            Self::Security => "Security",
+            Self::Storage => "Storage & data",
+            Self::About => "About Larptrix",
+        }
+    }
+
+    fn description(self) -> &'static str {
+        match self {
+            Self::Account => "Manage your profile and account information.",
+            Self::Appearance => "Choose how Larptrix looks on your desktop.",
+            Self::Notifications => "Control how Larptrix notifies you.",
+            Self::VoiceAndVideo => "Audio, camera and call preferences.",
+            Self::Privacy => "Choose who can contact you.",
+            Self::Security => "Review encryption and account recovery.",
+            Self::Storage => "Review data stored on this device.",
+            Self::About => "Application information and version.",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum AuthMode {
     #[default]
     SignIn,
@@ -203,6 +244,8 @@ pub struct LarptrixShell {
     sending_message: bool,
     connection_status: String,
     active_section: Section,
+    section_before_settings: Section,
+    settings_category: SettingsCategory,
     selected_peer: Option<String>,
 }
 
@@ -316,6 +359,8 @@ impl LarptrixShell {
             sending_message: false,
             connection_status: "Enter your server address and access key".into(),
             active_section: Section::Messages,
+            section_before_settings: Section::Messages,
+            settings_category: SettingsCategory::Account,
             selected_peer: None,
         };
 
@@ -2368,6 +2413,7 @@ impl LarptrixShell {
                     "⚙",
                     self.active_section == Section::Settings,
                     cx.listener(|this, _, _, cx| {
+                        this.section_before_settings = this.active_section;
                         this.active_section = Section::Settings;
                         cx.notify();
                     }),
@@ -2381,7 +2427,7 @@ impl LarptrixShell {
             Section::Saved => self.saved_messages_sidebar().into_any_element(),
             Section::Friends => self.friends_list(cx).into_any_element(),
             Section::Groups => self.groups_list(cx).into_any_element(),
-            Section::Settings => self.settings_list(cx).into_any_element(),
+            Section::Settings => div().flex_1().into_any_element(),
         };
 
         let (account_name, username, account_user_id) = self
@@ -3026,7 +3072,423 @@ impl LarptrixShell {
             })
     }
 
-    fn settings_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn settings_nav_button(
+        &self,
+        id: &'static str,
+        icon: &'static str,
+        label: &'static str,
+        category: SettingsCategory,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let selected = self.settings_category == category;
+        div()
+            .id(id)
+            .w(px(232.0))
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .flex()
+            .items_center()
+            .gap_3()
+            .cursor_pointer()
+            .bg(if selected { rgb(SURFACE_HOVER) } else { rgb(SIDEBAR) })
+            .hover(|style| style.bg(rgb(SURFACE)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.settings_category = category;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .size(px(34.0))
+                    .rounded_md()
+                    .bg(if selected { rgb(BORDER) } else { rgb(SURFACE) })
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(if selected { rgb(ACCENT) } else { rgb(MUTED) })
+                    .child(icon),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(if selected {
+                        gpui::FontWeight::SEMIBOLD
+                    } else {
+                        gpui::FontWeight::MEDIUM
+                    })
+                    .text_color(if selected { rgb(TEXT) } else { rgb(MUTED) })
+                    .child(label),
+            )
+    }
+
+    fn settings_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (account_name, username, account_user_id) = self
+            .core
+            .state()
+            .current_user
+            .as_ref()
+            .map(|user| (user.display_name.clone(), user.username.clone(), user.user_id.clone()))
+            .unwrap_or_else(|| ("Account".into(), String::new(), String::new()));
+        let account_avatar = self.cached_avatar_paths.get(&account_user_id).cloned();
+
+        let content = match self.settings_category {
+            SettingsCategory::Account => self.account_settings_view(cx).into_any_element(),
+            SettingsCategory::Appearance => self.appearance_settings_view().into_any_element(),
+            SettingsCategory::Notifications => self.notifications_settings_view().into_any_element(),
+            SettingsCategory::VoiceAndVideo => self.voice_settings_view().into_any_element(),
+            SettingsCategory::Privacy => self.privacy_settings_view(cx).into_any_element(),
+            SettingsCategory::Security => self.security_settings_view().into_any_element(),
+            SettingsCategory::Storage => self.storage_settings_view().into_any_element(),
+            SettingsCategory::About => self.about_settings_view().into_any_element(),
+        };
+
+        div()
+            .size_full()
+            .flex()
+            .flex_row()
+            .bg(rgb(BG))
+            .text_color(rgb(TEXT))
+            .child(
+                div()
+                    .w(px(264.0))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .bg(rgb(SIDEBAR))
+                    .border_r_1()
+                    .border_color(rgb(BORDER))
+                    .child(
+                        div()
+                            .h(px(72.0))
+                            .px_5()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .border_b_1()
+                            .border_color(rgb(BORDER))
+                            .child(pixel_l_logo())
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_base()
+                                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                                            .text_color(rgb(TEXT))
+                                            .child("Larptrix"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(MUTED))
+                                            .child("SETTINGS"),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("settings-back-to-chats")
+                            .mx_3()
+                            .mt_3()
+                            .px_3()
+                            .py_3()
+                            .rounded_md()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .cursor_pointer()
+                            .bg(rgb(SURFACE))
+                            .hover(|style| style.bg(rgb(SURFACE_HOVER)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.active_section = this.section_before_settings;
+                                cx.notify();
+                            }))
+                            .child("←")
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .text_color(rgb(TEXT))
+                                    .child("Back to Larptrix"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .px_4()
+                            .pt_5()
+                            .pb_2()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(MUTED))
+                            .child("USER SETTINGS"),
+                    )
+                    .child(
+                        div()
+                            .px_3()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(self.settings_nav_button(
+                                "settings-account",
+                                "◎",
+                                "My account",
+                                SettingsCategory::Account,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-appearance",
+                                "◐",
+                                "Appearance",
+                                SettingsCategory::Appearance,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-notifications",
+                                "♢",
+                                "Notifications",
+                                SettingsCategory::Notifications,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-voice-video",
+                                "♫",
+                                "Voice & video",
+                                SettingsCategory::VoiceAndVideo,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-privacy",
+                                "◉",
+                                "Privacy",
+                                SettingsCategory::Privacy,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-security",
+                                "◆",
+                                "Security",
+                                SettingsCategory::Security,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-storage",
+                                "▤",
+                                "Storage & data",
+                                SettingsCategory::Storage,
+                                cx,
+                            ))
+                            .child(self.settings_nav_button(
+                                "settings-about",
+                                "ⓘ",
+                                "About Larptrix",
+                                SettingsCategory::About,
+                                cx,
+                            )),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .p_3()
+                            .border_t_1()
+                            .border_color(rgb(BORDER))
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(avatar_view(
+                                account_avatar,
+                                account_name.chars().next().unwrap_or('U').to_string(),
+                                36.0,
+                            ))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(gpui::FontWeight::MEDIUM)
+                                            .text_color(rgb(TEXT))
+                                            .child(account_name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(MUTED))
+                                            .child(if username.is_empty() {
+                                                self.connection_status.clone()
+                                            } else {
+                                                format!("@{username}")
+                                            }),
+                                    ),
+                            )
+                            .child(div().size(px(7.0)).rounded_full().bg(rgb(GREEN))),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .bg(rgb(BG))
+                    .child(
+                        div()
+                            .h(px(88.0))
+                            .px_8()
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .gap_1()
+                            .border_b_1()
+                            .border_color(rgb(BORDER))
+                            .child(
+                                div()
+                                    .text_xl()
+                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                                    .text_color(rgb(TEXT))
+                                    .child(self.settings_category.title()),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(MUTED))
+                                    .child(self.settings_category.description()),
+                            ),
+                    )
+                    .child(content),
+            )
+    }
+
+    fn account_settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("PROFILE"))
+            .child(
+                div()
+                    .p_4()
+                    .rounded_lg()
+                    .bg(rgb(SIDEBAR))
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(self.login_field(
+                        LoginField::ProfileDisplayName,
+                        "DISPLAY NAME",
+                        "Your display name",
+                        &self.profile_display_name,
+                        cx,
+                    ))
+                    .child(self.login_field(
+                        LoginField::ProfileUsername,
+                        "USERNAME",
+                        "@username",
+                        &self.profile_username,
+                        cx,
+                    ))
+                    .child(self.login_field(
+                        LoginField::ProfileAbout,
+                        "ABOUT",
+                        "A short profile description",
+                        &self.profile_about,
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .id("save-profile-button")
+                            .w(px(160.0))
+                            .p_3()
+                            .rounded_md()
+                            .bg(if self.saving_profile { rgb(SURFACE_HOVER) } else { rgb(ACCENT) })
+                            .text_color(rgb(RAIL))
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| this.save_profile(cx)))
+                            .child(if self.saving_profile { "Saving profile…" } else { "Save changes" }),
+                    ),
+            )
+            .child(section_heading("ACCOUNT"))
+            .child(settings_row("Connection", self.connection_status.clone()))
+    }
+
+    fn appearance_settings_view(&self) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("THEME"))
+            .child(settings_row(
+                "Dark appearance",
+                "The native client currently uses the Larptrix dark theme. Theme selection will be added here.",
+            ))
+            .child(settings_row(
+                "Background",
+                "Custom backgrounds and accent colors are not available in the native client yet.",
+            ))
+            .child(section_heading("LAYOUT"))
+            .child(settings_row(
+                "Interface density",
+                "Compact and comfortable layout options are planned for a future update.",
+            ))
+    }
+
+    fn notifications_settings_view(&self) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("DESKTOP NOTIFICATIONS"))
+            .child(settings_row(
+                "Notifications",
+                "Native desktop notification controls are not available yet.",
+            ))
+            .child(settings_row(
+                "Sound",
+                "Notification sound preferences will appear here when desktop notifications are implemented.",
+            ))
+    }
+
+    fn voice_settings_view(&self) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("DEVICES"))
+            .child(settings_row(
+                "Microphone and camera",
+                "Device selection and call preferences will be available here when native calls are ready.",
+            ))
+    }
+
+    fn privacy_settings_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let message_policy = self.core.state().current_user.as_ref()
             .map(|user| user.message_policy.as_str())
             .unwrap_or("everyone");
@@ -3038,63 +3500,27 @@ impl LarptrixShell {
 
         div()
             .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
             .flex()
             .flex_col()
             .gap_3()
-            .p_4()
-            .child(section_heading("PROFILE"))
-            .child(self.login_field(
-                LoginField::ProfileDisplayName,
-                "DISPLAY NAME",
-                "Your display name",
-                &self.profile_display_name,
-                cx,
-            ))
-            .child(self.login_field(
-                LoginField::ProfileUsername,
-                "USERNAME",
-                "@username",
-                &self.profile_username,
-                cx,
-            ))
-            .child(self.login_field(
-                LoginField::ProfileAbout,
-                "ABOUT",
-                "A short profile description",
-                &self.profile_about,
-                cx,
-            ))
+            .child(section_heading("DIRECT MESSAGES"))
             .child(
                 div()
-                    .id("save-profile-button")
-                    .p_2()
-                    .rounded_md()
-                    .bg(if self.saving_profile { rgb(SURFACE_HOVER) } else { rgb(ACCENT) })
-                    .text_color(rgb(RAIL))
-                    .text_sm()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| this.save_profile(cx)))
-                    .child(if self.saving_profile { "Saving profile…" } else { "Save profile" }),
-            )
-            .child(section_heading("PRIVACY"))
-            .child(
-                div()
-                    .p_3()
-                    .rounded_md()
+                    .p_4()
+                    .rounded_lg()
                     .bg(rgb(SURFACE))
                     .flex()
                     .items_center()
-                    .gap_2()
+                    .gap_3()
                     .child(
                         div()
                             .flex_1()
                             .flex()
                             .flex_col()
-                            .gap_0p5()
+                            .gap_1()
                             .child(div().text_sm().text_color(rgb(TEXT)).child("Who can message you"))
                             .child(div().text_xs().text_color(rgb(MUTED)).child(privacy_label)),
                     )
@@ -3112,18 +3538,65 @@ impl LarptrixShell {
                             .child("Change"),
                     ),
             )
+    }
+
+    fn security_settings_view(&self) -> impl IntoElement {
+        let encryption_status = self.crypto.as_ref()
+            .map(|crypto| format!("Enabled · Matrix device {}", crypto.device_id()))
+            .unwrap_or_else(|| "Locked · sign in with your E2E recovery key".to_string());
+
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("ENCRYPTION"))
+            .child(settings_row("End-to-end encryption", encryption_status))
+            .child(settings_row(
+                "Recovery key",
+                "Keep your recovery key somewhere safe. It is needed to restore access to encrypted data.",
+            ))
+    }
+
+    fn storage_settings_view(&self) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(section_heading("LOCAL DATA"))
+            .child(settings_row(
+                "Saved messages",
+                format!("{} note(s) stored locally on this device.", self.saved_messages.len()),
+            ))
+            .child(settings_row(
+                "Media cache",
+                if self.media_cache_dir.is_some() {
+                    "Temporary media cache is available for this session.".to_string()
+                } else {
+                    "Temporary media cache is unavailable.".to_string()
+                },
+            ))
+    }
+
+    fn about_settings_view(&self) -> impl IntoElement {
+        div()
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
             .child(section_heading("APPLICATION"))
-            .child(settings_row("Connection", self.connection_status.clone()))
-            .child(settings_row(
-                "End-to-end encryption",
-                self.crypto.as_ref()
-                    .map(|crypto| format!("Enabled · Matrix device {}", crypto.device_id()))
-                    .unwrap_or_else(|| "Locked · sign in with your E2E recovery key".to_string()),
-            ))
-            .child(settings_row(
-                "Appearance",
-                "Native theme controls are not yet available".to_string(),
-            ))
+            .child(settings_row("Larptrix Native", "A native Larptrix desktop client built with Rust and GPUI.".to_string()))
+            .child(settings_row("Version", format!("v{}", env!("CARGO_PKG_VERSION"))))
     }
 
     fn saved_messages_view(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -3649,20 +4122,29 @@ impl Render for LarptrixShell {
                 ConnectionPage::SignIn => self.login_view(cx).into_any_element(),
             }
         } else {
+            let main_view = if self.active_section == Section::Settings {
+                self.settings_page(cx).into_any_element()
+            } else {
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_row()
+                    .bg(rgb(BG))
+                    .text_color(rgb(TEXT))
+                    .child(self.server_rail(cx))
+                    .child(self.sidebar(cx))
+                    .child(if self.active_section == Section::Saved {
+                        self.saved_messages_view(cx).into_any_element()
+                    } else {
+                        self.conversation(cx).into_any_element()
+                    })
+                    .into_any_element()
+            };
+
             div()
                 .size_full()
-                .flex()
-                .flex_row()
-                .bg(rgb(BG))
-                .text_color(rgb(TEXT))
                 .relative()
-                .child(self.server_rail(cx))
-                .child(self.sidebar(cx))
-                .child(if self.active_section == Section::Saved {
-                    self.saved_messages_view(cx).into_any_element()
-                } else {
-                    self.conversation(cx).into_any_element()
-                })
+                .child(main_view)
                 .when(self.image_viewer.is_some(), |element| {
                     element.child(self.image_viewer_overlay(cx))
                 })
