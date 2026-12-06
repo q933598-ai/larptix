@@ -3368,7 +3368,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3431,7 +3430,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3439,16 +3437,16 @@ impl LarptrixShell {
             .child(section_heading("THEME"))
             .child(settings_row(
                 "Dark appearance",
-                "The native client currently uses the Larptrix dark theme. Theme selection will be added here.",
+                "The native client currently uses the Larptrix dark theme. Theme selection will be added here.".to_string(),
             ))
             .child(settings_row(
                 "Background",
-                "Custom backgrounds and accent colors are not available in the native client yet.",
+                "Custom backgrounds and accent colors are not available in the native client yet.".to_string(),
             ))
             .child(section_heading("LAYOUT"))
             .child(settings_row(
                 "Interface density",
-                "Compact and comfortable layout options are planned for a future update.",
+                "Compact and comfortable layout options are planned for a future update.".to_string(),
             ))
     }
 
@@ -3456,7 +3454,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3464,11 +3461,11 @@ impl LarptrixShell {
             .child(section_heading("DESKTOP NOTIFICATIONS"))
             .child(settings_row(
                 "Notifications",
-                "Native desktop notification controls are not available yet.",
+                "Native desktop notification controls are not available yet.".to_string(),
             ))
             .child(settings_row(
                 "Sound",
-                "Notification sound preferences will appear here when desktop notifications are implemented.",
+                "Notification sound preferences will appear here when desktop notifications are implemented.".to_string(),
             ))
     }
 
@@ -3476,7 +3473,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3484,7 +3480,7 @@ impl LarptrixShell {
             .child(section_heading("DEVICES"))
             .child(settings_row(
                 "Microphone and camera",
-                "Device selection and call preferences will be available here when native calls are ready.",
+                "Device selection and call preferences will be available here when native calls are ready.".to_string(),
             ))
     }
 
@@ -3501,7 +3497,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3548,7 +3543,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3557,7 +3551,7 @@ impl LarptrixShell {
             .child(settings_row("End-to-end encryption", encryption_status))
             .child(settings_row(
                 "Recovery key",
-                "Keep your recovery key somewhere safe. It is needed to restore access to encrypted data.",
+                "Keep your recovery key somewhere safe. It is needed to restore access to encrypted data.".to_string(),
             ))
     }
 
@@ -3565,7 +3559,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
@@ -3589,7 +3582,6 @@ impl LarptrixShell {
         div()
             .flex_1()
             .min_h(px(0.0))
-            .overflow_y_scroll()
             .p_6()
             .flex()
             .flex_col()
